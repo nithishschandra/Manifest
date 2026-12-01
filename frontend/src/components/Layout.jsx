@@ -5,6 +5,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useCart } from '../context/CartContext'
+import ChatbotWidget from './ChatbotWidget'
 
 const tabClass = ({ isActive }) => `tab ${isActive ? 'tab-active' : ''}`
 
@@ -129,6 +130,7 @@ export default function Layout() {
         </main>
       </div>
       <Footer />
+      <ChatbotWidget />
     </div>
   )
 }

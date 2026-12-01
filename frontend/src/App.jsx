@@ -14,6 +14,7 @@ import DashboardPage from './pages/admin/DashboardPage'
 import AdminProductsPage from './pages/admin/AdminProductsPage'
 import AdminOrdersPage from './pages/admin/AdminOrdersPage'
 import AdminUsersPage from './pages/admin/AdminUsersPage'
+import AdminChatbotPage from './pages/admin/AdminChatbotPage'
 import NotFoundPage from './pages/NotFoundPage'
 
 export default function App() {
@@ -36,6 +37,7 @@ export default function App() {
           <Route path="products" element={<AdminProductsPage />} />
           <Route path="orders" element={<AdminOrdersPage />} />
           <Route path="users" element={<AdminUsersPage />} />
+          <Route path="chatbot" element={<AdminChatbotPage />} />
         </Route>
 
         <Route path="*" element={<NotFoundPage />} />

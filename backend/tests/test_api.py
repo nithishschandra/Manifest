@@ -289,3 +289,50 @@ def test_admin_cannot_cancel_a_shipped_order(client, admin, customer):
 
 def test_health_endpoint(client):
     assert client.get("/api/health").json() == {"status": "ok"}
+
+
+def test_chatbot_admin_config_and_chat(client, admin, customer, monkeypatch):
+    # Customers cannot access admin chatbot settings
+    assert client.get("/api/admin/chatbot", headers=customer).status_code == 403
+
+    # Initially unconfigured
+    status_r = client.get("/api/chatbot/status")
+    assert status_r.status_code == 200
+    assert status_r.json() == {"enabled": True, "configured": False}
+    assert client.post("/api/chatbot/message", json={"messages": [{"role": "user", "content": "Hi"}]}).status_code == 503
+
+    # Admin saves an API key (auto-detects Gemini from AIza prefix)
+    put_r = client.put(
+        "/api/admin/chatbot",
+        json={"provider": "auto", "api_key": "AIzaTestKey1234567890", "is_enabled": True},
+        headers=admin,
+    )
+    assert put_r.status_code == 200, put_r.text
+    cfg = put_r.json()
+    assert cfg["has_api_key"] is True
+    assert cfg["detected_provider"] == "gemini"
+    assert "AIzaTestKey1234567890" not in cfg["masked_api_key"]
+
+    assert client.get("/api/chatbot/status").json() == {"enabled": True, "configured": True}
+
+    # Mock upstream LLM call so tests stay offline
+    from app.routers import chatbot as chatbot_router
+
+    monkeypatch.setattr(
+        chatbot_router,
+        "_post_json",
+        lambda url, headers, payload: {
+            "candidates": [{"content": {"parts": [{"text": "We have Wireless Headphones in stock!"}]}}]
+        },
+    )
+    chat_r = client.post(
+        "/api/chatbot/message",
+        json={"messages": [{"role": "user", "content": "Do you sell headphones?"}]},
+    )
+    assert chat_r.status_code == 200
+    assert "Wireless Headphones" in chat_r.json()["reply"]
+
+    # Admin can clear the key
+    cleared = client.put("/api/admin/chatbot", json={"clear_api_key": True}, headers=admin)
+    assert cleared.status_code == 200
+    assert cleared.json()["has_api_key"] is False

@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from . import models  # noqa: F401  - registers the tables with SQLAlchemy
 from .config import settings
 from .database import Base, SessionLocal, engine, get_db
-from .routers import addresses, admin, auth, orders, products, users
+from .routers import addresses, admin, auth, chatbot, orders, products, users
 from .seed import seed_demo_data
 
 
@@ -44,6 +44,7 @@ api.include_router(products.router)
 api.include_router(orders.router)
 api.include_router(admin.router)
 api.include_router(addresses.router)
+api.include_router(chatbot.router)
 app.include_router(api)
 
 

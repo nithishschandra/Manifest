@@ -8,6 +8,9 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from ..models import Order, OrderItem, Product, User
 from ..schemas import (
+    ChatbotConfigIn,
+    ChatbotConfigOut,
+    ChatbotTestOut,
     MessageOut,
     OrderAdminOut,
     OrderOut,
@@ -18,6 +21,12 @@ from ..schemas import (
     UserOut,
 )
 from ..security import admin_user
+from .chatbot import (
+    call_chat_provider,
+    detect_provider,
+    get_or_create_chatbot_settings,
+    mask_api_key,
+)
 from .orders import restore_stock
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -128,3 +137,58 @@ def update_order_status(
 @router.get("/users", response_model=list[UserOut])
 def list_users(_: User = Depends(admin_user), db: Session = Depends(get_db)):
     return [UserOut.model_validate(u) for u in db.query(User).order_by(User.id).all()]
+
+
+# ---------- chatbot ----------
+
+def _chatbot_out(cfg) -> dict:
+    key = (cfg.api_key or "").strip()
+    detected = cfg.provider if cfg.provider and cfg.provider != "auto" else (detect_provider(key) if key else "auto")
+    return {
+        "provider": cfg.provider or "auto",
+        "has_api_key": bool(key),
+        "masked_api_key": mask_api_key(key),
+        "detected_provider": detected,
+        "api_base_url": cfg.api_base_url or "",
+        "model": cfg.model or "",
+        "system_prompt": cfg.system_prompt or "",
+        "is_enabled": bool(cfg.is_enabled),
+        "updated_at": cfg.updated_at,
+    }
+
+
+@router.get("/chatbot", response_model=ChatbotConfigOut)
+def get_chatbot_config(_: User = Depends(admin_user), db: Session = Depends(get_db)):
+    return _chatbot_out(get_or_create_chatbot_settings(db))
+
+
+@router.put("/chatbot", response_model=ChatbotConfigOut)
+def update_chatbot_config(
+    data: ChatbotConfigIn,
+    _: User = Depends(admin_user),
+    db: Session = Depends(get_db),
+):
+    cfg = get_or_create_chatbot_settings(db)
+    cfg.provider = data.provider
+    cfg.api_base_url = data.api_base_url
+    cfg.model = data.model
+    cfg.system_prompt = data.system_prompt
+    cfg.is_enabled = data.is_enabled
+    if data.clear_api_key:
+        cfg.api_key = ""
+    elif data.api_key is not None and data.api_key.strip():
+        cfg.api_key = data.api_key.strip()
+    db.commit()
+    db.refresh(cfg)
+    return _chatbot_out(cfg)
+
+
+@router.post("/chatbot/test", response_model=ChatbotTestOut)
+def test_chatbot_config(_: User = Depends(admin_user), db: Session = Depends(get_db)):
+    cfg = get_or_create_chatbot_settings(db)
+    provider, model, reply = call_chat_provider(
+        cfg,
+        "You are a connection test assistant. Reply briefly in one short sentence.",
+        [{"role": "user", "content": "Say hello and confirm the Shoply chatbot connection works."}],
+    )
+    return {"ok": True, "provider": provider, "model": model, "reply": reply}
