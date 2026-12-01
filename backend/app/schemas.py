@@ -225,3 +225,76 @@ class DeliveryAddressOut(BaseModel):
     latitude: Optional[float]
     longitude: Optional[float]
     is_default: bool
+
+
+# ---------- chatbot ----------
+
+CHATBOT_PROVIDERS = Literal["auto", "openai", "gemini", "anthropic", "groq", "openrouter", "custom"]
+
+
+class ChatbotConfigIn(BaseModel):
+    provider: CHATBOT_PROVIDERS = "auto"
+    api_key: Optional[str] = Field(default=None, max_length=500)
+    clear_api_key: bool = False
+    api_base_url: str = Field(default="", max_length=500)
+    model: str = Field(default="", max_length=120)
+    system_prompt: str = Field(default="", max_length=2000)
+    is_enabled: bool = True
+
+    @field_validator("api_base_url")
+    @classmethod
+    def _base_url(cls, v: str) -> str:
+        v = v.strip().rstrip("/")
+        if v and not v.startswith(("http://", "https://")):
+            raise ValueError("Base URL must start with http:// or https://")
+        return v
+
+    @field_validator("model", "system_prompt")
+    @classmethod
+    def _strip_text(cls, v: str) -> str:
+        return v.strip()
+
+
+class ChatbotConfigOut(BaseModel):
+    provider: str
+    has_api_key: bool
+    masked_api_key: str
+    detected_provider: str
+    api_base_url: str
+    model: str
+    system_prompt: str
+    is_enabled: bool
+    updated_at: Optional[datetime] = None
+
+
+class ChatbotStatusOut(BaseModel):
+    enabled: bool
+    configured: bool
+
+
+class ChatMessageIn(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=2000)
+
+    @field_validator("content")
+    @classmethod
+    def _strip_content(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("Message cannot be empty")
+        return v
+
+
+class ChatRequestIn(BaseModel):
+    messages: list[ChatMessageIn] = Field(min_length=1, max_length=20)
+
+
+class ChatReplyOut(BaseModel):
+    reply: str
+
+
+class ChatbotTestOut(BaseModel):
+    ok: bool
+    provider: str
+    model: str
+    reply: str

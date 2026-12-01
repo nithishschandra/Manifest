@@ -94,3 +94,18 @@ class OrderItem(Base):
     unit_price: Mapped[float] = mapped_column(Numeric(10, 2))
 
     order = relationship("Order", back_populates="items")
+
+
+class ChatbotSettings(Base):
+    __tablename__ = "chatbot_settings"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    provider: Mapped[str] = mapped_column(String(40), default="auto")
+    api_key: Mapped[str] = mapped_column(Text, default="")
+    api_base_url: Mapped[str] = mapped_column(String(500), default="")
+    model: Mapped[str] = mapped_column(String(120), default="")
+    system_prompt: Mapped[str] = mapped_column(Text, default="")
+    is_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )

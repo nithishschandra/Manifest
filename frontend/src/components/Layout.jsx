@@ -97,8 +97,7 @@ function Footer() {
   return (
     <footer className="site-footer border-t bg-white">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-6 text-xs text-slate-400">
-        <span>© {new Date().getFullYear()} Shoply · Built with React, FastAPI and PostgreSQL</span>
-        <span>Demo store: no real payments are taken.</span>
+        <span>© {new Date().getFullYear()} Shoply</span>
       </div>
     </footer>
   )
